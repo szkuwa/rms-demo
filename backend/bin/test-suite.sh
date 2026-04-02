@@ -6,7 +6,7 @@ QUIET=${QUIET:-1} # 1 = docker/migrate/seed+tests do loga, 0 = wszystko na stdou
 START_TS=$(date +%s)
 
 PROJECT_NAME="rms-test"
-COMPOSE="docker compose -p ${PROJECT_NAME}"
+COMPOSE="docker compose -f compose.yaml -f compose.testing.yaml -p ${PROJECT_NAME}"
 APP_SERVICE="laravel.test"
 DB_SERVICE="mysql"
 
@@ -103,11 +103,8 @@ for i in {1..60}; do
   sleep 2
 done
 
-exec_cmd "Using testing environment file..." 0 \
-  ${COMPOSE} exec -T ${APP_SERVICE} cp .env.testing .env
-
 exec_cmd "Clearing Laravel caches..." 0 \
-  ${COMPOSE} exec -T ${APP_SERVICE} php artisan optimize:clear
+  ${COMPOSE} exec -T ${APP_SERVICE} php artisan optimize:clear --env=testing
 
 exec_cmd "Running fresh migrations + seeders on testing DB..." 0 \
   ${COMPOSE} exec -T ${APP_SERVICE} php artisan migrate:fresh --seed --env=testing

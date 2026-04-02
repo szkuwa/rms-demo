@@ -1,0 +1,13 @@
+services:
+  laravel.test:
+    environment:
+      APP_ENV: testing
+      APP_URL: http://laravel.test
+      DB_CONNECTION: mysql
+      DB_DATABASE: testing
+      DB_USERNAME: ${DB_USERNAME:-sail}
+      DB_PASSWORD: ${DB_PASSWORD:-password}
+
+  mysql:
+    environment:
+      MYSQL_DATABASE: testing
