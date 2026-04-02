@@ -21,5 +21,10 @@ export default defineNuxtConfig({
         optimizeDeps: {
             include: ['@vue/devtools-core', '@vue/devtools-kit'],
         }
+    },
+    runtimeConfig: {
+        public: {
+            apiBaseUrl: 'http://localhost/api',
+        }
     }
 })

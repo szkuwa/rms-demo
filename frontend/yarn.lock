@@ -2739,7 +2739,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vueuse/core@npm:14.2.1, @vueuse/core@npm:^14.1.0":
+"@vueuse/core@npm:14.2.1, @vueuse/core@npm:^14.1.0, @vueuse/core@npm:^14.2.1":
   version: 14.2.1
   resolution: "@vueuse/core@npm:14.2.1"
   dependencies:
@@ -4203,12 +4203,13 @@ __metadata:
   resolution: "frontend@workspace:."
   dependencies:
     "@nuxtjs/tailwindcss": "npm:7.0.0-beta.1"
+    "@vueuse/core": "npm:^14.2.1"
     "@vueuse/nuxt": "npm:14.2.1"
     class-variance-authority: "npm:^0.7.1"
     clsx: "npm:^2.1.1"
     lucide-vue-next: "npm:^1.0.0"
     nuxt: "npm:^4.4.2"
-    reka-ui: "npm:^2.9.2"
+    reka-ui: "npm:^2.9.3"
     shadcn-nuxt: "npm:2.4.3"
     tailwind-merge: "npm:^3.5.0"
     tailwindcss: "npm:^4.2.2"
@@ -4216,6 +4217,7 @@ __metadata:
     typescript: "npm:^6.0.2"
     vue: "npm:^3.5.31"
     vue-router: "npm:^5.0.4"
+    vue-sonner: "npm:^2.0.9"
   languageName: unknown
   linkType: soft
 
@@ -6669,9 +6671,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"reka-ui@npm:^2.9.2":
-  version: 2.9.2
-  resolution: "reka-ui@npm:2.9.2"
+"reka-ui@npm:^2.9.3":
+  version: 2.9.3
+  resolution: "reka-ui@npm:2.9.3"
   dependencies:
     "@floating-ui/dom": "npm:^1.6.13"
     "@floating-ui/vue": "npm:^1.1.6"
@@ -6685,7 +6687,7 @@ __metadata:
     ohash: "npm:^2.0.11"
   peerDependencies:
     vue: ">= 3.4.0"
-  checksum: 10c0/2e4ce57a44d0495a2f858868baf63914a134384ed0bfbcd8186e6bcd915a473bdc7e79dd72110a6d5ffa94b48439c97d92cdfda9669e3ac8639ce5c01571bfe8
+  checksum: 10c0/3f7be5de306ee6f453d777dd5a69d50683b62f6ac9ceacd8b1646b639d2b4f00236021573f0c85caf16b78ab798737b475f94be9a178ff0270148dbad303b29a
   languageName: node
   linkType: hard
 
@@ -8041,6 +8043,24 @@ __metadata:
     pinia:
       optional: true
   checksum: 10c0/11309a44c3b5aaa6e4f960d8739ce94796e78afa2d9b517ccfe78fa982f029009a07aef30ffeafecaf383a1cbd870ae27f7d56f4b9a62bad61423d8e244eb94b
+  languageName: node
+  linkType: hard
+
+"vue-sonner@npm:^2.0.9":
+  version: 2.0.9
+  resolution: "vue-sonner@npm:2.0.9"
+  peerDependencies:
+    "@nuxt/kit": ^4.0.3
+    "@nuxt/schema": ^4.0.3
+    nuxt: ^4.0.3
+  peerDependenciesMeta:
+    "@nuxt/kit":
+      optional: true
+    "@nuxt/schema":
+      optional: true
+    nuxt:
+      optional: true
+  checksum: 10c0/0001fcfd9163dd69f74bbbdbd50f61d7ceb514bf16571562cd51b0824b89cee809de2f93e1bb13fcc06375a07bc3e8bc1f552cb98e8ba1a665c8aecda47e039c
   languageName: node
   linkType: hard
 

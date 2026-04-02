@@ -1,6 +1,11 @@
+<script setup lang="ts">
+useHead({
+  titleTemplate: '%s - RMS Demo',
+})
+</script>
+
 <template>
-  <div>
-    <NuxtRouteAnnouncer />
-    <NuxtWelcome />
-  </div>
+  <NuxtLayout>
+    <NuxtPage />
+  </NuxtLayout>
 </template>
