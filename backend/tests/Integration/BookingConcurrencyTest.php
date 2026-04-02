@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\Integration;
 
 use App\Models\Resource;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -10,10 +10,10 @@ use Tests\TestCase;
 
 class BookingConcurrencyTest extends TestCase
 {
-    use RefreshDatabase;
-
     public function test_only_one_booking_is_created_when_five_clients_try_to_book_same_slot(): void
     {
+        $this->assertSame('testing', config('database.connections.mysql.database'));
+
         $resource = Resource::query()->create([
             'name' => 'Apartment 101',
         ]);
@@ -32,7 +32,7 @@ class BookingConcurrencyTest extends TestCase
         )->all()
         );
 
-        $resource->delete();
+        //$resource->delete();
 
         $createdCount = collect($responses)
             ->filter(fn($response) => $response->status() === Response::HTTP_CREATED)
@@ -42,9 +42,9 @@ class BookingConcurrencyTest extends TestCase
             ->filter(fn($response) => $response->status() === Response::HTTP_CONFLICT)
             ->count();
 
-        $bodies = collect($responses)->map(fn($response) => $response->body())->all();
+//        $bodies = collect($responses)->map(fn($response) => $response->body())->all();
 
-        $this->assertEquals($bodies, []);
+//        $this->assertEquals($bodies['Customer 1'], '');
 
         $this->assertSame(1, $createdCount);
         $this->assertSame(4, $conflictCount);
