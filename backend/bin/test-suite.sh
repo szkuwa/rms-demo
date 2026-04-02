@@ -2,10 +2,21 @@
 set -Eeuo pipefail
 
 DEBUG=${DEBUG:-0}
+QUIET=${QUIET:-1} # 1 = docker/migrate/seed do loga, 0 = wszystko na stdout
+
 PROJECT_NAME="rms-test"
 COMPOSE="docker compose -p ${PROJECT_NAME}"
 APP_SERVICE="laravel.test"
 DB_SERVICE="mysql"
+
+# kolory
+GREEN='\033[0;32m'
+RED='\033[0;31m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m' # No Color
+
+LOG_FILE="storage/logs/test-suite.log"
 
 # override default ports so we will be able to run this when dev stack is already running
 export APP_PORT=18080
@@ -20,51 +31,84 @@ export FORWARD_MEILISEARCH_PORT=17700
 cleanup() {
   if [ "$DEBUG" = "1" ]; then
     echo ""
-    echo "==> DEBUG mode: containers are still running."
+    echo -e "${YELLOW}==> DEBUG mode: containers are still running.${NC}"
     echo "You can now inspect DB, logs, etc."
     echo "Press ENTER to clean up and exit..."
     read
   fi
 
   echo ""
-  echo "==> Cleaning up Docker stack..."
-  ${COMPOSE} down -v --remove-orphans
+  echo -e "${BLUE}==> Cleaning up Docker stack...${NC}"
+  ${COMPOSE} down -v --remove-orphans >/dev/null 2>&1 || true
 }
 
 trap cleanup EXIT
 
-echo "==> Starting Docker stack..."
-${COMPOSE} up -d
+if [ "$QUIET" = "1" ]; then
+  mkdir -p "$(dirname "$LOG_FILE")"
+  echo "===== $(date) =====" >> "$LOG_FILE"
+  exec_cmd() {
+    # 1: description, 2..: command
+    echo -e "${BLUE}==> $1${NC}"
+    shift
+    "$@" >> "$LOG_FILE" 2>&1
+  }
+else
+  exec_cmd() {
+    echo -e "${BLUE}==> $1${NC}"
+    shift
+    "$@"
+  }
+fi
 
-echo "==> Waiting for MySQL healthcheck..."
+exec_cmd "Starting Docker stack..." \
+  ${COMPOSE} up -d
+
+echo -e "${BLUE}==> Waiting for MySQL healthcheck...${NC}"
 for i in {1..60}; do
   STATUS="$(${COMPOSE} ps --format json ${DB_SERVICE} 2>/dev/null | grep -o '"Health":"[^"]*"' | head -n1 | cut -d'"' -f4 || true)"
 
   if [ "${STATUS}" = "healthy" ]; then
-    echo "==> MySQL is healthy."
+    echo -e "${GREEN}==> MySQL is healthy.${NC}"
     break
   fi
 
   if [ "$i" -eq 60 ]; then
-    echo "MySQL did not become healthy in time."
+    echo -e "${RED}MySQL did not become healthy in time.${NC}"
     exit 1
   fi
 
   sleep 2
 done
 
-echo "==> Using testing environment file..."
-${COMPOSE} exec -T ${APP_SERVICE} cp .env.testing .env
+exec_cmd "Using testing environment file..." \
+  ${COMPOSE} exec -T ${APP_SERVICE} cp .env.testing .env
 
-echo "==> Ensuring application key exists in .env.testing..."
-${COMPOSE} exec -T ${APP_SERVICE} php artisan key:generate --env=testing --force >/dev/null 2>&1 || true
+exec_cmd "Clearing Laravel caches..." \
+  ${COMPOSE} exec -T ${APP_SERVICE} php artisan optimize:clear
 
-echo "==> Running fresh migrations + seeders on testing DB..."
-${COMPOSE} exec -T ${APP_SERVICE} php artisan migrate:fresh --seed --env=testing
 
-echo "==> Running feature tests..."
-${COMPOSE} exec -T ${APP_SERVICE} php artisan test --testsuite=Feature --env=testing
+exec_cmd "Running fresh migrations + seeders on testing DB..." \
+  ${COMPOSE} exec -T ${APP_SERVICE} php artisan migrate:fresh --seed --env=testing
 
-echo "==> Running integration tests..."
-${COMPOSE} exec -T ${APP_SERVICE} php artisan test --testsuite=Integration --env=testing
 
+echo -e "${YELLOW}==> Running feature tests...${NC}"
+if ! ${COMPOSE} exec -T ${APP_SERVICE} php artisan test --testsuite=Feature --env=testing; then
+  echo -e "${RED}==> Feature tests FAILED${NC}"
+  exit 1
+fi
+echo -e "${GREEN}==> Feature tests PASSED${NC}"
+
+echo ""
+echo -e "${YELLOW}==> Running integration tests...${NC}"
+if ! ${COMPOSE} exec -T ${APP_SERVICE} php artisan test --testsuite=Integration --env=testing; then
+  echo -e "${RED}==> Integration tests FAILED${NC}"
+  exit 1
+fi
+echo -e "${GREEN}==> Integration tests PASSED${NC}"
+
+echo ""
+echo -e "${GREEN}==> ALL TESTS PASSED${NC}"
+if [ "$QUIET" = "1" ]; then
+  echo -e "${BLUE}(docker/migrate/seed logs: ${LOG_FILE})${NC}"
+fi

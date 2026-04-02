@@ -32,8 +32,6 @@ class BookingConcurrencyTest extends TestCase
         )->all()
         );
 
-        //$resource->delete();
-
         $createdCount = collect($responses)
             ->filter(fn($response) => $response->status() === Response::HTTP_CREATED)
             ->count();
@@ -41,10 +39,6 @@ class BookingConcurrencyTest extends TestCase
         $conflictCount = collect($responses)
             ->filter(fn($response) => $response->status() === Response::HTTP_CONFLICT)
             ->count();
-
-//        $bodies = collect($responses)->map(fn($response) => $response->body())->all();
-
-//        $this->assertEquals($bodies['Customer 1'], '');
 
         $this->assertSame(1, $createdCount);
         $this->assertSame(4, $conflictCount);
