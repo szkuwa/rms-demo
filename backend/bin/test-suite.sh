@@ -2,7 +2,8 @@
 set -Eeuo pipefail
 
 DEBUG=${DEBUG:-0}
-QUIET=${QUIET:-1} # 1 = docker/migrate/seed do loga, 0 = wszystko na stdout
+QUIET=${QUIET:-1} # 1 = docker/migrate/seed+tests do loga, 0 = wszystko na stdout
+START_TS=$(date +%s)
 
 PROJECT_NAME="rms-test"
 COMPOSE="docker compose -p ${PROJECT_NAME}"
@@ -16,7 +17,9 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
-LOG_FILE="storage/logs/test-suite.log"
+TIMESTAMP="$(date '+%Y%m%d-%H%M%S')"
+LOG_DIR="storage/logs"
+LOG_FILE="${LOG_DIR}/test-suite-${TIMESTAMP}.log"
 
 # override default ports so we will be able to run this when dev stack is already running
 export APP_PORT=18080
@@ -29,6 +32,10 @@ export FORWARD_MEILISEARCH_PORT=17700
 
 
 cleanup() {
+  local end_ts elapsed
+  end_ts=$(date +%s)
+  elapsed=$(( end_ts - START_TS ))
+
   if [ "$DEBUG" = "1" ]; then
     echo ""
     echo -e "${YELLOW}==> DEBUG mode: containers are still running.${NC}"
@@ -39,29 +46,44 @@ cleanup() {
 
   echo ""
   echo -e "${BLUE}==> Cleaning up Docker stack...${NC}"
-  ${COMPOSE} down -v --remove-orphans >/dev/null 2>&1 || true
+
+  if [ "$QUIET" = "1" ]; then
+    ${COMPOSE} down -v --remove-orphans >> "$LOG_FILE" 2>&1 || true
+    echo "===== cleanup at $(date), elapsed ${elapsed}s =====" >> "$LOG_FILE"
+  else
+    ${COMPOSE} down -v --remove-orphans || true
+    echo "Elapsed: ${elapsed}s"
+  fi
 }
+
 
 trap cleanup EXIT
 
 if [ "$QUIET" = "1" ]; then
-  mkdir -p "$(dirname "$LOG_FILE")"
+  mkdir -p "$LOG_DIR"
   echo "===== $(date) =====" >> "$LOG_FILE"
-  exec_cmd() {
-    # 1: description, 2..: command
-    echo -e "${BLUE}==> $1${NC}"
-    shift
-    "$@" >> "$LOG_FILE" 2>&1
-  }
-else
-  exec_cmd() {
-    echo -e "${BLUE}==> $1${NC}"
-    shift
-    "$@"
-  }
 fi
 
-exec_cmd "Starting Docker stack..." \
+exec_cmd() {
+  # usage: exec_cmd "desc" console_flag cmd...
+  local desc="$1"
+  local console="$2"
+  shift 2
+
+  echo -e "${BLUE}==> ${desc}${NC}"
+
+  if [ "$QUIET" = "1" ]; then
+    if [ "$console" = "1" ]; then
+      "$@" 2>&1 | tee -a "$LOG_FILE"
+    else
+      "$@" >> "$LOG_FILE" 2>&1
+    fi
+  else
+    "$@"
+  fi
+}
+
+exec_cmd "Starting Docker stack..." 0 \
   ${COMPOSE} up -d
 
 echo -e "${BLUE}==> Waiting for MySQL healthcheck...${NC}"
@@ -81,19 +103,18 @@ for i in {1..60}; do
   sleep 2
 done
 
-exec_cmd "Using testing environment file..." \
+exec_cmd "Using testing environment file..." 0 \
   ${COMPOSE} exec -T ${APP_SERVICE} cp .env.testing .env
 
-exec_cmd "Clearing Laravel caches..." \
+exec_cmd "Clearing Laravel caches..." 0 \
   ${COMPOSE} exec -T ${APP_SERVICE} php artisan optimize:clear
 
-
-exec_cmd "Running fresh migrations + seeders on testing DB..." \
+exec_cmd "Running fresh migrations + seeders on testing DB..." 0 \
   ${COMPOSE} exec -T ${APP_SERVICE} php artisan migrate:fresh --seed --env=testing
 
-
 echo -e "${YELLOW}==> Running feature tests...${NC}"
-if ! ${COMPOSE} exec -T ${APP_SERVICE} php artisan test --testsuite=Feature --env=testing; then
+if ! exec_cmd "Feature tests" 1 \
+  ${COMPOSE} exec -T ${APP_SERVICE} php artisan test --testsuite=Feature --env=testing; then
   echo -e "${RED}==> Feature tests FAILED${NC}"
   exit 1
 fi
@@ -101,14 +122,19 @@ echo -e "${GREEN}==> Feature tests PASSED${NC}"
 
 echo ""
 echo -e "${YELLOW}==> Running integration tests...${NC}"
-if ! ${COMPOSE} exec -T ${APP_SERVICE} php artisan test --testsuite=Integration --env=testing; then
+if ! exec_cmd "Integration tests" 1 \
+  ${COMPOSE} exec -T ${APP_SERVICE} php artisan test --testsuite=Integration --env=testing; then
   echo -e "${RED}==> Integration tests FAILED${NC}"
   exit 1
 fi
 echo -e "${GREEN}==> Integration tests PASSED${NC}"
 
+END_TS=$(date +%s)
+ELAPSED=$(( END_TS - START_TS ))
+
 echo ""
-echo -e "${GREEN}==> ALL TESTS PASSED${NC}"
+echo -e "${GREEN}==> ALL TESTS PASSED in ${ELAPSED}s${NC}"
 if [ "$QUIET" = "1" ]; then
-  echo -e "${BLUE}(docker/migrate/seed logs: ${LOG_FILE})${NC}"
+  echo -e "${BLUE}(full log: ${LOG_FILE})${NC}"
 fi
+
